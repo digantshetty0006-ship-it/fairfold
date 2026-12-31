@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "vite build --config vite.vercel.config.ts",
+  "outputDirectory": "dist-vercel",
+  "rewrites": [
+    {
+      "source": "/api/systems",
+      "destination": "https://strata-ai-governance.lavishlily128.chatgpt.site/api/systems"
+    },
+    {
+      "source": "/api/systems/:id",
+      "destination": "https://strata-ai-governance.lavishlily128.chatgpt.site/api/systems/:id"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api/:path*",
+      "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+    }
+  ]
+}

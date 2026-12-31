@@ -1,10 +1,10 @@
-# Strata · AI governance register
+# Fairfold · AI governance register
 
-[Open the live demo](https://strata-ai-governance.lavishlily128.chatgpt.site/) · [Screenshots](#screenshots) · [Run locally](#run-locally)
+[Open the live demo](https://usefairfold.vercel.app/) · [Walkthrough](docs/Fairfold-Walkthrough.pdf) · [Screenshots](#screenshots) · [Run locally](#run-locally)
 
-A team can finish reviewing a model and still have a serious problem to fix. Strata shows those two facts separately. Open **Candidate Screener** to see a completed assessment with high bias risk, the answers behind that result and the actions still assigned to its owner.
+A team can finish reviewing a model and still have a serious problem to fix. Fairfold shows those two facts separately. Open **Candidate Screener** to see a completed assessment with high bias risk, the answers behind that result and the actions still assigned to its owner.
 
-![Governance overview with a searchable register and assessment coverage](docs/screenshots/Strata-Dashboard.jpg)
+![Governance overview with a searchable register and assessment coverage](docs/screenshots/Fairfold-Dashboard.jpg)
 
 ## Try a review
 
@@ -36,6 +36,12 @@ Confirm the local migration if prompted. Open [127.0.0.1:5173](http://127.0.0.1:
 | `npm run build` | Compile the client and Worker |
 | `npm start` | Serve the production build locally with Wrangler |
 | `npm run db:generate` | Generate a migration after editing the Drizzle schema |
+
+## Vercel deployment
+
+[Fairfold on Vercel](https://usefairfold.vercel.app/) serves the React interface from the same components as the local application. The deployment uses `app/browser.tsx` as the browser entry. Run `npx vite build --config vite.vercel.config.ts` to produce the static `dist-vercel` directory.
+
+The two API rules in `vercel.json` forward registration and review requests to the existing Cloudflare Worker. This keeps D1 writes in one place. When deploying a separate copy, deploy your own Worker with its D1 binding and update both destinations before publishing to Vercel. A different browser origin gets a fresh demo workspace.
 
 ## Approach
 
@@ -121,7 +127,7 @@ For a larger portfolio, split review history and action evidence into separate t
 
 ## References
 
-- [NIST AI RMF 1.0, section 3](https://airc.nist.gov/airmf-resources/airmf/3-sec-characteristics/) informed the questions about fairness, privacy, transparency and security. Strata defines its own thresholds.
+- [NIST AI RMF 1.0, section 3](https://airc.nist.gov/airmf-resources/airmf/3-sec-characteristics/) informed the questions about fairness, privacy, transparency and security. Fairfold defines its own thresholds.
 - [NIST AI RMF Playbook, Manage](https://airc.nist.gov/airmf-resources/playbook/manage/) informed the follow-up workflow and reassessment rule.
 - [VerifyWise dashboard guide](https://verifywise.ai/user-guide/getting-started/dashboard) provided a reference for moving from portfolio counts to individual records.
 - [Palnova AI services](https://www.palnovaai.com/our-services) provided context for practical risk reporting for growing organisations.
@@ -129,4 +135,4 @@ For a larger portfolio, split review history and action evidence into separate t
 
 ## Screenshots
 
-[Dashboard](docs/screenshots/Strata-Dashboard.jpg) · [System registration](docs/screenshots/Strata-Registration.jpg) · [Risk assessment](docs/screenshots/Strata-Assessment.jpg) · [Risk breakdown](docs/screenshots/Strata-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Strata-Mitigations.jpg)
+[Dashboard](docs/screenshots/Fairfold-Dashboard.jpg) · [System registration](docs/screenshots/Fairfold-Registration.jpg) · [Risk assessment](docs/screenshots/Fairfold-Assessment.jpg) · [Risk breakdown](docs/screenshots/Fairfold-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Fairfold-Mitigations.jpg)

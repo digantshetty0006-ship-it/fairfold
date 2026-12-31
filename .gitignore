@@ -11,3 +11,4 @@ next-env.d.ts
 *.pem
 *.log
 .DS_Store
+dist-vercel/
