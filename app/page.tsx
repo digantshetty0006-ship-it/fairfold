@@ -212,9 +212,9 @@ export default function Dashboard() {
       )}
       <aside>
         <div className="brand">
-          <button onClick={() => go(0)} aria-label="Strata dashboard">
+          <button onClick={() => go(0)} aria-label="Fairfold dashboard">
             <img src="/favicon.svg" alt="" width="35" height="35" />
-            <span>Strata</span>
+            <span>Fairfold</span>
           </button>
           <button
             aria-label="Close menu"

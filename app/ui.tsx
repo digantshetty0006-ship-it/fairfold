@@ -187,7 +187,7 @@ export function exportCSV(systems: System[]) {
   const a = document.createElement("a");
   a.href = url;
   a.download =
-    "strata-register-" + new Date().toISOString().slice(0, 10) + ".csv";
+    "fairfold-register-" + new Date().toISOString().slice(0, 10) + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

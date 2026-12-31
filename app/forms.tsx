@@ -332,7 +332,7 @@ export function Guide({ close }: { close: () => void }) {
         </p>
         <p className="callout">
           <Info size={19} />
-          This is a screening tool. The scoring rules are specific to Strata and
+          This is a screening tool. The scoring rules are specific to Fairfold and
           do not certify compliance.
         </p>
         <details>
