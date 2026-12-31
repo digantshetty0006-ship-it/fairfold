@@ -1,0 +1,186 @@
+import { register, transition, type Details } from "./model";
+import { domains, type Answers, type Choice } from "./risk";
+
+type Sample = [
+  string,
+  string,
+  string,
+  Details["type"],
+  Details["stage"],
+  string,
+  number,
+  number,
+  string,
+  string,
+];
+// Relative dates keep the activity chart useful when a new demo workspace opens.
+const examples: Sample[] = [
+  [
+    "Candidate Screener",
+    "Priya Sharma",
+    "GPT-4o",
+    "Screening",
+    "Pilot",
+    "Ranks applicants against a role description for a recruiter to review.",
+    53,
+    0,
+    "22211111",
+    "Only overall accuracy was reported. Recruiters need to review false rejections across job families before the pilot expands.",
+  ],
+  [
+    "Support Copilot",
+    "James Chen",
+    "Claude 3.5 Sonnet",
+    "Assistant",
+    "Production",
+    "Drafts replies to customer enquiries. A support lead approves each response.",
+    43,
+    1,
+    "10201120",
+    "Agents can revise each draft. The disclosure text has not yet been tested with customers.",
+  ],
+  [
+    "Demand Forecast",
+    "Amelia Grant",
+    "XGBoost",
+    "Prediction",
+    "Production",
+    "Estimates weekly inventory needs from aggregated product sales.",
+    66,
+    2,
+    "00100010",
+    "Forecasts use store totals. Planners can override stock estimates.",
+  ],
+  [
+    "Invoice Extractor",
+    "Rohan Patel",
+    "Azure Document Intelligence",
+    "Analysis",
+    "Pilot",
+    "Extracts invoice fields and flags missing purchase order numbers.",
+    9,
+    3,
+    "0021",
+    "Waiting for the finance team to confirm retention settings.",
+  ],
+  [
+    "Fraud Detection",
+    "Sofia Garcia",
+    "LightGBM",
+    "Detection",
+    "Production",
+    "Flags unusual transactions for the payments review desk.",
+    80,
+    4,
+    "11202021",
+    "The incident team is testing new alerts and a manual queue.",
+  ],
+  [
+    "Knowledge Search",
+    "Liam Brooks",
+    "text-embedding-3-small",
+    "Search",
+    "Production",
+    "Retrieves internal documentation for the engineering team.",
+    62,
+    5,
+    "00101011",
+    "Verify document permissions after the index refresh.",
+  ],
+  [
+    "Campaign Writer",
+    "Amelia Grant",
+    "Gemini 2.0 Flash",
+    "Generation",
+    "Development",
+    "Creates draft headlines from public product descriptions.",
+    7,
+    7,
+    "",
+    "",
+  ],
+  [
+    "Ticket Classifier",
+    "James Chen",
+    "DistilBERT",
+    "Classification",
+    "Production",
+    "Routes support tickets to service teams by product category.",
+    71,
+    10,
+    "10101010",
+    "Misrouted requests can be reassigned by support.",
+  ],
+  [
+    "Churn Predictor",
+    "Priya Sharma",
+    "CatBoost",
+    "Prediction",
+    "Pilot",
+    "Suggests accounts for follow-up using pseudonymised activity.",
+    45,
+    13,
+    "11111010",
+    "Check the pilot sample against lower-activity accounts.",
+  ],
+  [
+    "Policy Assistant",
+    "Sofia Garcia",
+    "Llama 3.1",
+    "Assistant",
+    "Pilot",
+    "Answers staff questions from approved policy documents.",
+    35,
+    15,
+    "001010",
+    "",
+  ],
+  [
+    "Feedback Analyser",
+    "Liam Brooks",
+    "RoBERTa",
+    "Analysis",
+    "Production",
+    "Tracks recurring themes in anonymised survey responses.",
+    77,
+    21,
+    "10101010",
+    "Monthly comparisons use aggregate counts.",
+  ],
+  [
+    "Lead Scoring",
+    "Rohan Patel",
+    "Logistic regression",
+    "Screening",
+    "Pilot",
+    "Prioritises inbound requests for the sales team.",
+    68,
+    28,
+    "11101010",
+    "The evaluation set needs more examples from small businesses.",
+  ],
+];
+export function sampleRecords(now: number) {
+  return examples.map(
+    ([name, owner, model, type, stage, purpose, age, days, code, note]) => {
+      const at = now - days * 86400000 - 60000;
+      const record = register(
+        { name, owner, model, type, stage, purpose },
+        now - age * 86400000,
+      );
+      const answers: Answers = {};
+      for (let i = 0; i < code.length; i += 2)
+        answers[domains[i / 2]] = [
+          Number(code[i]) as Choice,
+          Number(code[i + 1]) as Choice,
+        ];
+      return code
+        ? transition(
+            record,
+            { kind: code.length === 8 ? "submit" : "draft", answers, note },
+            at,
+          )
+        : record;
+    },
+  );
+}
