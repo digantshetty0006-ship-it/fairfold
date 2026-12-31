@@ -1,0 +1,132 @@
+# Strata · AI governance register
+
+[Open the live demo](https://strata-ai-governance.lavishlily128.chatgpt.site/) · [Screenshots](#screenshots) · [Run locally](#run-locally)
+
+A team can finish reviewing a model and still have a serious problem to fix. Strata shows those two facts separately. Open **Candidate Screener** to see a completed assessment with high bias risk, the answers behind that result and the actions still assigned to its owner.
+
+![Governance overview with a searchable register and assessment coverage](docs/screenshots/Strata-Dashboard.jpg)
+
+## Try a review
+
+1. Select **Register system**. Give the system a name, an owner, a model, a type, a deployment stage and an intended use.
+2. Start the assessment. Answer the bias questions, save a draft and reload. The **Assessments** queue picks up at the first incomplete area.
+3. Under **Privacy**, select **Identifiable or sensitive data** and **Written policy only**. Choose the first option for the other areas to isolate this risk.
+4. Submit and expand the Privacy row. The two answers add up to 3 out of 4. The overall risk is High, even when the other three areas score zero.
+5. Record evidence of a deletion test. This closes the action and leaves the original rating intact. Reassess with the updated controls to compare reviews.
+6. Filter the register by risk or status. **Export CSV** includes the full filtered selection, including rows beyond the current page. Open a report to print it.
+
+The demo contains 12 fictional systems. Each browser profile gets a separate workspace. Use example data only.
+
+## Run locally
+
+Use Node.js 24 and npm. No account, API key or hosted database is needed.
+
+```sh
+npm ci
+npm run db:setup
+npm run dev
+```
+
+Confirm the local migration if prompted. Open [127.0.0.1:5173](http://127.0.0.1:5173). Run the setup command again after adding a migration. Wrangler tracks which migrations have already run. Local data is stored under `.wrangler/state`. The first visit creates the sample records.
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Run the scoring, workflow and validation tests |
+| `npm run typecheck` | Check the TypeScript project |
+| `npm run build` | Compile the client and Worker |
+| `npm start` | Serve the production build locally with Wrangler |
+| `npm run db:generate` | Generate a migration after editing the Drizzle schema |
+
+## Approach
+
+The unit of review is a **system in a particular use case**. The same language model could draft a newsletter or help screen job applicants. The owner, purpose and access to data change what needs scrutiny. A material change to the registration starts a new review and retains the previous assessment snapshot.
+
+Each area has an exposure question and a safeguards question. Both contribute 0, 1 or 2 points. A missing or unknown safeguard gets 2 points. The highest area score sets the overall priority. This prevents a material issue in one area being hidden by low scores elsewhere.
+
+| Points in one area | Priority | Example response |
+| --- | --- | --- |
+| 0–1 | Low | Monitor changes to the model, users and data |
+| 2 | Medium | Assign a specific control and review it before scaling |
+| 3–4 | High | Pause expansion and escalate to the owner for review |
+
+Each medium or high area creates a recommendation. The **Mitigations** list orders actions by score. Resolved actions retain a note and timestamp. A new review evaluates all four areas again. Drafts never create a rating. During reassessment the register shows the last completed rating alongside the in-progress status.
+
+The rubric is a prototype screening heuristic. It does not test the underlying model, estimate a probability of harm or certify compliance. It uses the four dimensions requested for this exercise. No prompts, personal records or assessment data go to an LLM.
+
+## Implementation
+
+- **React and TypeScript** render the dashboard, register, review forms and reports. The charts derive from the same records as the table. The registration chart samples cumulative weekly counts over 12 weeks.
+- **Vinext** runs Next.js App Router conventions on Vite and Cloudflare Workers. The route handlers call the same domain code used for the dashboard. The server validates commands with Zod and derives risk from the answers. Clients cannot set a risk label.
+- **Cloudflare D1 and Drizzle** store one row per system. Related drafts, submitted answers, evidence and recent activity form one JSON document. This keeps the review and its activity event in one atomic update. A unique index prevents duplicate normalised names in a workspace. A version check rejects stale writes from another tab.
+- **Local and hosted builds** share the application, routes, domain logic, schema and migrations. The hosted build supplies its own Worker wrapper and database binding. The source package includes a standalone local configuration.
+
+| Path | Responsibility |
+| --- | --- |
+| `app/` | Pages, components and the browser API client |
+| `app/api/systems/` | Collection and per-system HTTP handlers |
+| `lib/governance/risk.ts` | Questions, scoring thresholds and recommended actions |
+| `lib/governance/model.ts` | Validation, state transitions and review snapshots |
+| `db/portfolio.ts` | Workspace isolation, persistence and concurrency |
+| `drizzle/` | Versioned SQL and schema snapshots |
+| `tests/governance.test.ts` | Nine tests including all 6,561 complete answer combinations |
+
+## API
+
+The browser creates a random workspace UUID and sends it in the `X-Strata-Workspace` header. Use the same value for each request in a session. Writes use JSON.
+
+| Route | Behaviour |
+| --- | --- |
+| `GET /api/systems` | List this workspace’s records, seeding the initial examples on first access |
+| `POST /api/systems` | Create a registration. Returns the new record and version with HTTP 201 |
+| `PATCH /api/systems/{id}` | Submit a version and a change of kind `edit`, `draft`, `submit`, `evidence` or `reopen` |
+
+Example registration body
+
+```json
+{
+  "name": "Benefits Assistant",
+  "owner": "Maya Singh",
+  "model": "Llama 3.1",
+  "type": "Assistant",
+  "stage": "Pilot",
+  "purpose": "Help case workers explain eligibility rules to staff."
+}
+```
+
+Example assessment update using the version returned by registration
+
+```json
+{
+  "version": 1,
+  "change": {
+    "kind": "submit",
+    "answers": {
+      "Bias": [1, 1],
+      "Privacy": [2, 1],
+      "Transparency": [1, 0],
+      "Security": [1, 0]
+    },
+    "note": "Retention is documented. The deletion test is pending."
+  }
+}
+```
+
+Each pair contains the exposure and control-gap scores in that order. Expect Bias 2, Privacy 3, Transparency 1, Security 1. Invalid input returns 422, duplicate names and stale versions return 409, and out-of-workspace IDs return 404.
+
+## Scope and next steps
+
+A browser-held UUID isolates demo data by possession. Anyone with the key can access that sandbox. Clearing browser storage disconnects the key and leaves the database records in place. The admin profile is illustrative. For real organisations, replace this with authenticated membership, role checks, audit retention, rate limits and a deletion policy. Keep sensitive information out of this demo.
+
+For a larger portfolio, split review history and action evidence into separate tables, add server-side pagination and version the rubric alongside each submission. This version caps a workspace at 100 systems and retains up to 50 reviews and 150 recent events per system.
+
+## References
+
+- [NIST AI RMF 1.0, section 3](https://airc.nist.gov/airmf-resources/airmf/3-sec-characteristics/) informed the questions about fairness, privacy, transparency and security. Strata defines its own thresholds.
+- [NIST AI RMF Playbook, Manage](https://airc.nist.gov/airmf-resources/playbook/manage/) informed the follow-up workflow and reassessment rule.
+- [VerifyWise dashboard guide](https://verifywise.ai/user-guide/getting-started/dashboard) provided a reference for moving from portfolio counts to individual records.
+- [Palnova AI services](https://www.palnovaai.com/our-services) provided context for practical risk reporting for growing organisations.
+- The interface uses [Lucide](https://lucide.dev/) icons and a locally hosted copy of [Inter](https://rsms.me/inter/) with its licence in `public/`.
+
+## Screenshots
+
+[Dashboard](docs/screenshots/Strata-Dashboard.jpg) · [System registration](docs/screenshots/Strata-Registration.jpg) · [Risk assessment](docs/screenshots/Strata-Assessment.jpg) · [Risk breakdown](docs/screenshots/Strata-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Strata-Mitigations.jpg)
