@@ -95,6 +95,65 @@ const guide = (
   view?: View,
   prompts = [cover, urgent],
 ): Answer => ({ source: "Guide", text, view, prompts });
+
+// Correct a single typing slip only for the short product tour. Never fuzzy
+// match a record name or change the question that an online provider receives.
+const tourWords = [
+  "fairfold",
+  "website",
+  "platform",
+  "project",
+  "dashboard",
+  "application",
+  "about",
+  "purpose",
+  "what",
+  "this",
+  "site",
+];
+function nearWord(input: string, word: string) {
+  if (input === word) return true;
+  if (Math.abs(input.length - word.length) > 1) return false;
+  let i = 0;
+  while (input[i] === word[i]) i++;
+  if (input.length > word.length) return input.slice(i + 1) === word.slice(i);
+  if (input.length < word.length) return input.slice(i) === word.slice(i + 1);
+  return (
+    input.slice(i + 1) === word.slice(i + 1) ||
+    (input[i] === word[i + 1] &&
+      input[i + 1] === word[i] &&
+      input.slice(i + 2) === word.slice(i + 2))
+  );
+}
+function asksForTour(input: string) {
+  if (input.length > 120) return false;
+  const phrase = input
+    .replace(
+      /^(?:(?:can|could|would) you )?(?:please )?(?:tell me (?=what|how))?/,
+      "",
+    )
+    .replace(/ (?:please|in simple (?:words|terms))$/, "")
+    .replace(/\bwhat s\b/g, "what is")
+    .replace(/\bfair fold\b/g, "fairfold")
+    .split(" ")
+    .map((word) => tourWords.find((key) => nearWord(word, key)) ?? word)
+    .join(" ")
+    .replace(
+      /\b(?:(?:this|the|your|fairfold) )?(?:website|site|app|application|platform|project|dashboard|tool|demo)\b/g,
+      "fairfold",
+    );
+  return [
+    /^what(?: is)? (?:fairfold|this)(?: is)?(?: all)?(?: about| for| (?:used|made|built) for)?$/,
+    /^(?:tell me (?:more )?about|explain|about|describe|introduce) (?:fairfold|this)$/,
+    /^fairfold(?: overview)?$/,
+    /^(?:what is )?(?:the )?(?:purpose|use|goal) of fairfold$/,
+    /^what does (?:fairfold|this) do$/,
+    /^how does (?:fairfold|this) work$/,
+    /^how (?:can i |do i |to )?use (?:fairfold|this)$/,
+    /^what can (?:i|we) do (?:here|(?:on|with|in) fairfold)$/,
+    /^how (?:do i|to) get started(?: with fairfold)?$/,
+  ].some((pattern) => pattern.test(phrase));
+}
 function help(q: string, domain?: Domain): Answer | null {
   if (
     /\b(add|register|create|new|onboard|log)\b.*\b(system|model|tool|ai|registration|application)s?\b|\bregistration\b|^register$/.test(
@@ -154,7 +213,7 @@ function help(q: string, domain?: Domain): Answer | null {
       "guide",
     );
   if (
-    /\b(what is fairfold|how does fairfold|what can you|help me use|who are you|what do you do|what is mira)\b|^(help|mira)$/.test(
+    /\b(what can you|help me use|who are you|what do you do|what is mira)\b|^(help|mira)$/.test(
       q,
     )
   )
@@ -422,6 +481,16 @@ function conversation(q: string, focus: string[]): Answer | null {
     .replace(/ mira$/, "");
   if (!rest && greeting.test(q))
     return reply("Hey! What would you like to know?", [urgent, cover]);
+  if (asksForTour(rest))
+    return guide(
+      "**Fairfold** helps teams track the AI systems they use, who owns each one and which risks need attention.\n\nRegister a system, then answer eight questions about **bias, privacy, transparency and security**. You’ll get a risk rating and specific actions to take. You can record what changed and reassess later.",
+      "overview",
+      ["How do I register a system?", score, urgent],
+    );
+  if (/^(?:can|do) (?:you|u) (?:eat|taste)(?: food)?$/.test(rest))
+    return reply(
+      "I can’t eat or taste food, but I can help you pick a recipe. What are you in the mood for?",
+    );
   if (
     /^(?:how (?:are|r) (?:you+|u+)(?: doing)?(?: today)?|how do you do|how s it going|how is it going|how you doing|how are things|hru|how r ya|what s up|whats up|sup|kaise ho|kya haal hai)$/.test(
       rest,

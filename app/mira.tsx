@@ -38,7 +38,7 @@ const routes: Record<View, string> = {
   mitigations: "View mitigations",
 };
 const intro =
-  "You are Mira, Fairfold’s general AI assistant. Answer the question accurately and directly in the user's language. Be concise, with short paragraphs, simple bullets and optional **bold**. No headings or tables. For technical requests give concrete examples. For safety-critical advice note limitations. You cannot see workspace records, browse live data or take any actions. Never invent records or approvals. Keep answers under 170 words unless specifically asked for more.";
+  "You are Mira, Fairfold’s assistant. Fairfold is an AI governance app for registering systems, assessing bias, privacy, transparency and security, and tracking mitigations. Answer the question accurately and directly in the user's language. Be concise, with short paragraphs, simple bullets and optional **bold**. No headings or tables. For technical requests give concrete examples. For safety-critical advice note limitations. You cannot see workspace records, browse live data or take any actions. Never invent records or approvals. Keep answers under 170 words unless specifically asked for more.";
 type Message = { role: "user" | "assistant"; content: string };
 export class Backoff extends Error {
   constructor(
@@ -255,20 +255,18 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, write] = useState("");
   const [large, expand] = useState(false);
-  const [pending, setPending] = useState(false);
   const [retryIn, setRetryIn] = useState(0);
   const [online, setOnline] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const controller = useRef<AbortController | null>(null);
-  const last = turns.at(-1);
+  const pending = turns.find((turn) => !turn.answer && !turn.permission);
   const opened = !!request;
   const prompts = starters(systems, screen);
   function cancel() {
     controller.current?.abort();
     controller.current = null;
     setRetryIn(0);
-    setPending(false);
   }
   function clear() {
     cancel();
@@ -281,8 +279,18 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
     cancel();
     const ctrl = new AbortController();
     controller.current = ctrl;
-    setTurns([...history, { question }]);
-    setPending(true);
+    const queued = { question };
+    setTurns([...history, queued]);
+    // An online reply may finish after several local answers. Only replace
+    // its own placeholder and leave all subsequent turns in their order.
+    function finish(answer: Answer, failed = false) {
+      if (controller.current !== ctrl) return;
+      setTurns((current) =>
+        current.map((turn) =>
+          turn === queued ? { question, answer, failed } : turn,
+        ),
+      );
+    }
     const messages = history
       .filter((t) => t.answer?.source === "Online AI" && !t.failed)
       .slice(-2)
@@ -298,32 +306,24 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
         ctrl.signal,
         setRetryIn,
       );
-      if (controller.current === ctrl)
-        setTurns([
-          ...history,
-          { question, answer: { source: "Online AI", text } },
-        ]);
+      finish({ source: "Online AI", text });
     } catch (e) {
       if (controller.current !== ctrl) return;
       const text =
         e instanceof Error && e.message.startsWith("Online AI")
           ? e.message
           : "Online AI didn’t respond. Check your connection or try again. Register questions work without it.";
-      setTurns([
-        ...history,
-        { question, failed: true, answer: { source: "Mira", text } },
-      ]);
+      finish({ source: "Mira", text }, true);
     } finally {
       if (controller.current === ctrl) {
-        setPending(false);
         controller.current = null;
       }
     }
   }
   function stopResponse() {
     cancel();
-    setTurns(turns.slice(0, -1));
-    write(draft || last?.question || "");
+    setTurns((current) => current.filter((turn) => turn !== pending));
+    write(draft || pending?.question || "");
   }
   function dismiss() {
     if (pending) stopResponse();
@@ -332,13 +332,22 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
   function send(q: string, id?: string, automatic = false) {
     const question = q.trim();
     if (!question) return;
-    cancel();
     const history = turns.filter((t) => !!t.answer).slice(-29);
     const answer = resolveQuestion(
       question,
       systems,
       id ? [id] : history.at(-1)?.answer?.focus,
     );
+    if (pending) {
+      if (!answer) return;
+      write("");
+      setTurns((current) => {
+        const next = [...current, { question, answer }];
+        if (next.length > 30) next.splice(next[0] === pending ? 1 : 0, 1);
+        return next;
+      });
+      return;
+    }
     write("");
     if (answer) setTurns([...history, { question, answer }]);
     else if (online && !automatic) void generate(question, history);
@@ -573,10 +582,9 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
                     </div>
                   ) : retryIn ? (
                     <div className="mira-text">
-                      <b>Retrying in {retryIn}s</b>
+                      <b>Online reply in queue · retry in {retryIn}s</b>
                       <p>
-                        The online service needs a moment. I’ll retry once
-                        automatically.
+                        You can still ask about Fairfold or your systems below.
                       </p>
                       <button className="mira-go" onClick={stopResponse}>
                         Cancel and edit
@@ -596,7 +604,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!pending) send(draft);
+              send(draft);
             }}
           >
             <textarea
@@ -604,7 +612,11 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
               ref={input}
               maxLength={1000}
               aria-label="Message Mira"
-              placeholder="Ask Mira anything…"
+              placeholder={
+                pending
+                  ? "Ask about Fairfold while you wait…"
+                  : "Ask Mira anything…"
+              }
               value={draft}
               onChange={(e) => write(e.target.value)}
               onKeyDown={(e) => {
@@ -614,7 +626,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
                   !e.nativeEvent.isComposing
                 ) {
                   e.preventDefault();
-                  if (!pending) send(draft);
+                  send(draft);
                 }
               }}
             />
@@ -626,11 +638,25 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
               >
                 <Square size={15} />
               </button>
-            ) : (
+            ) : null}
+            {(!pending || draft.trim()) && (
               <button
                 type="submit"
                 aria-label="Send message"
-                disabled={!draft.trim()}
+                title={
+                  pending
+                    ? "Only Fairfold questions are available while an online reply is pending"
+                    : "Send message"
+                }
+                disabled={
+                  !draft.trim() ||
+                  (!!pending &&
+                    !resolveQuestion(
+                      draft,
+                      systems,
+                      turns.findLast((t) => !!t.answer)?.answer?.focus,
+                    ))
+                }
               >
                 <ArrowUp size={19} />
               </button>
