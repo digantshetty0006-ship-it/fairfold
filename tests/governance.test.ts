@@ -1,5 +1,5 @@
 import { resolveQuestion, starters } from "../app/answers";
-import { askOnline } from "../app/mira";
+import { askOnline, onlineReply } from "../app/mira";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { domains, evaluate, level, type Answers } from "../lib/governance/risk";
@@ -291,4 +291,82 @@ test("online calls send only the recent general exchange and handle a busy endpo
     async () => new Response(null, { status: 429 }),
   );
   await assert.rejects(askOnline("retry", [], signal), /cooling down/);
+});
+
+test("greetings and small talk stay local even in quick succession", () => {
+  const seq = [
+    "hii",
+    "how are you",
+    "hii",
+    "Heyyy Mira!",
+    "hey, how r u?",
+    "thanks",
+    "I'm good",
+    "how are you doing today?",
+  ];
+  for (const q of seq) assert.equal(ask(q)?.source, "Mira", q);
+  assert.match(ask("how are you")!.text, /doing well/);
+  assert.equal(
+    ask("Hi, why is Candidate Screener high risk?")?.source,
+    "Register",
+  );
+  assert.equal(ask("Hi, what is an LLM?"), null);
+});
+
+test("a free-tier 402 uses Retry-After and preserves the original request", async (t) => {
+  const calls: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, opts: RequestInit) => {
+      calls.push(String(opts.body));
+      if (calls.length === 1)
+        return Response.json(
+          { error: { code: "FREE_LIMIT" } },
+          { status: 402, headers: { "Retry-After": "1" } },
+        );
+      return Response.json({
+        choices: [{ message: { content: "Recovered" } }],
+      });
+    },
+  );
+  const ticks: number[] = [];
+  assert.equal(
+    await onlineReply(
+      "A test question",
+      [],
+      new AbortController().signal,
+      (n) => ticks.push(n),
+    ),
+    "Recovered",
+  );
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0], calls[1]);
+  assert.equal(ticks[0], 1);
+  assert.equal(ticks.at(-1), 0);
+});
+
+test("stopping a queued response prevents another provider request", async (t) => {
+  const ctrl = new AbortController();
+  const req = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 429 }),
+  );
+  await assert.rejects(
+    onlineReply("test", [], ctrl.signal, () => ctrl.abort()),
+    { name: "AbortError" },
+  );
+  assert.equal(req.mock.callCount(), 1);
+});
+
+test("non-retryable payment errors are never retried", async (t) => {
+  const req = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ error: { code: "PAYMENT_REQUIRED" } }, { status: 402 }),
+  );
+  await assert.rejects(
+    onlineReply("test", [], new AbortController().signal, () => assert.fail()),
+    /accept that question/,
+  );
+  assert.equal(req.mock.callCount(), 1);
 });
