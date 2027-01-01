@@ -35,6 +35,12 @@ Try “What’s this website for?” Mira can explain Fairfold even if a word is
 
 Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
 
+### Mira on the dashboard
+
+The **Online AI** label identifies a provider response. Here, a question about food gets a reply that steers the conversation back to governance. The dashboard stays visible beside the conversation.
+
+![Fairfold dashboard with 12 systems and an online Mira reply](public/Fairfold-Mira-Online.webp)
+
 ## Run locally
 
 Use Node.js 24 and npm. No account, API key or hosted database is needed.
@@ -157,4 +163,4 @@ For a larger portfolio, split review history and action evidence into separate t
 
 ## Screenshots
 
-[Dashboard](docs/screenshots/Fairfold-Dashboard.jpg) · [Ask Mira](docs/screenshots/Fairfold-Mira.jpg) · [System registration](docs/screenshots/Fairfold-Registration.jpg) · [Risk assessment](docs/screenshots/Fairfold-Assessment.jpg) · [Risk breakdown](docs/screenshots/Fairfold-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Fairfold-Mitigations.jpg)
+[Dashboard](docs/screenshots/Fairfold-Dashboard.jpg) · [Ask Mira](docs/screenshots/Fairfold-Mira.jpg) · [Online conversation](public/Fairfold-Mira-Online.webp) · [System registration](docs/screenshots/Fairfold-Registration.jpg) · [Risk assessment](docs/screenshots/Fairfold-Assessment.jpg) · [Risk breakdown](docs/screenshots/Fairfold-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Fairfold-Mitigations.jpg)
