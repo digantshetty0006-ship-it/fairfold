@@ -31,7 +31,7 @@ Open the chat with **Ctrl K** or **⌘ K**. On a phone, tap **Ask Mira**. The sh
 
 **Optional online answers.** Try “What belongs in a model card?” The default **Ask first** mode shows the message before asking [Pollinations](https://pollinations.ai/) for a generated response. **Auto** mode sends unmatched typed questions without another confirmation for this conversation. Online requests contain the message, a short instruction and up to two recent online exchanges. The app does not attach workspace data, local replies, evidence notes or the workspace key. Anything you type into an online message goes to the provider. Use fictional examples only. New chat or a reload clears the browser conversation and resets Auto. This does not erase information held by the provider.
 
-The public endpoint can rate-limit requests. Register answers still work when the provider is unavailable. Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
+Greetings, casual check-ins and register answers work without the online provider. If a temporary limit is returned, Mira shows a countdown and retries once for delays up to a minute. Cancel and edit stops the retry and restores the question. Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
 
 ## Run locally
 
@@ -92,7 +92,7 @@ The rubric is a prototype screening heuristic. It does not test the underlying m
 | `lib/governance/model.ts` | Validation, state transitions and review snapshots |
 | `db/portfolio.ts` | Workspace isolation, persistence and concurrency |
 | `drizzle/` | Versioned SQL and schema snapshots |
-| `tests/governance.test.ts` | 16 tests covering the rubric, workflow and chat, including all 6,561 complete answer combinations |
+| `tests/governance.test.ts` | 20 tests covering the rubric, workflow and chat, including all 6,561 complete answer combinations |
 
 ## API
 
