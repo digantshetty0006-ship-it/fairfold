@@ -31,13 +31,17 @@ Open the chat with **Ctrl K** or **⌘ K**. On a phone, tap **Ask Mira**. The sh
 
 **Optional online answers.** Try “What belongs in a model card?” The default **Ask first** mode shows the message before asking [Pollinations](https://pollinations.ai/) for a generated response. **Auto** mode sends unmatched typed questions without another confirmation for this conversation. Online requests contain the message, a short instruction and up to two recent online exchanges. The app does not attach workspace data, local replies, evidence notes or the workspace key. Anything you type into an online message goes to the provider. Use fictional examples only. New chat or a reload clears the browser conversation and resets Auto. This does not erase information held by the provider.
 
-Greetings, casual check-ins and register answers work without the online provider. If a temporary limit is returned, Mira shows a countdown and retries once for delays up to a minute. Cancel and edit stops the retry and restores the question. Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
+Try “What’s this website for?” Mira can explain Fairfold even if a word is mistyped. Product help, common greetings and supported register questions work locally, including while an online reply is pending. If the provider returns a temporary limit of up to a minute, Mira retries once. You can cancel a pending reply without losing newer answers.
+
+Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
 
 ## Run locally
 
 Use Node.js 24 and npm. No account, API key or hosted database is needed.
 
 ```sh
+git clone https://github.com/digantshetty0006-ship-it/fairfold.git
+cd fairfold
 npm ci
 npm run db:setup
 npm run dev
@@ -57,7 +61,7 @@ Confirm the local migration if prompted. Open [127.0.0.1:5173](http://127.0.0.1:
 
 [Fairfold on Vercel](https://usefairfold.vercel.app/) serves the React interface from the same components as the local application. The deployment uses `app/browser.tsx` as the browser entry. Run `npx vite build --config vite.vercel.config.ts` to produce the static `dist-vercel` directory.
 
-The two API rules in `vercel.json` forward registration and review requests to the existing Cloudflare Worker. This keeps D1 writes in one place. When deploying a separate copy, deploy your own Worker with its D1 binding and update both destinations before publishing to Vercel. A different browser origin gets a fresh demo workspace.
+To publish a separate copy, deploy the Worker with your own D1 database and apply the migrations in `drizzle/`. Set `FAIRFOLD_API_ORIGIN` in the Vercel project to the Worker’s HTTPS origin, without an API path. For example, use `https://fairfold-api.example.com` with your own domain. The two rewrites in `vercel.ts` forward collection and individual system requests to that origin. The build checks this setting to avoid accidentally sharing another deployment’s data. A different browser origin gets a fresh demo workspace.
 
 ## Approach
 
@@ -92,7 +96,7 @@ The rubric is a prototype screening heuristic. It does not test the underlying m
 | `lib/governance/model.ts` | Validation, state transitions and review snapshots |
 | `db/portfolio.ts` | Workspace isolation, persistence and concurrency |
 | `drizzle/` | Versioned SQL and schema snapshots |
-| `tests/governance.test.ts` | 20 tests covering the rubric, workflow and chat, including all 6,561 complete answer combinations |
+| `tests/governance.test.ts` | 22 tests covering the rubric, workflow and chat, including all 6,561 complete answer combinations |
 
 ## API
 
