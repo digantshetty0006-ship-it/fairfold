@@ -1,3 +1,4 @@
+@import "./mira.css";
 @font-face {
   font-family: Inter;
   src: url("/inter.woff2") format("woff2");
@@ -470,7 +471,7 @@ header,
   bottom: 0;
   left: 0;
   width: 100%;
-  height: 36%;
+  height: 31%;
 }
 .trend svg {
   width: 100%;
@@ -1786,5 +1787,229 @@ details[open] summary svg {
 @media (max-width: 540px) {
   .miniProgress {
     display: none;
+  }
+}
+
+/* Dashboard */
+body {
+  background: #f8f9fc;
+}
+aside {
+  background: linear-gradient(175deg, #fcfbff, #f6f5fc 68%, #f1edfe);
+}
+.brand img {
+  filter: drop-shadow(0 3px 5px #7853e527);
+}
+.brand button:first-child {
+  letter-spacing: -0.058em;
+}
+.navLabel {
+  font-size: 0.695rem;
+  letter-spacing: 0.095em;
+  font-weight: 620;
+  color: #73778a;
+}
+.navitem[aria-current] {
+  background: #ebe6ff;
+  color: #5f32d0;
+  box-shadow: inset 0 0 0 1px #e5defe;
+}
+.profile {
+  background: #faf9ff;
+}
+.mira-nav {
+  margin-top: 4px;
+}
+.demo {
+  font-size: 0.81rem;
+}
+.btn.primary {
+  background: linear-gradient(170deg, #8051f1 -8%, #6036da 88%);
+  box-shadow:
+    inset 0 1px 0 #ffffff30,
+    0 2px 4px #4526ae22;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.card {
+  border-color: #e4e4ec;
+  box-shadow:
+    0 2px 5px #211f5705,
+    0 1px 2px #29225904;
+}
+.metrics {
+  margin-bottom: 18px;
+}
+.metric h3 > svg {
+  margin-left: auto;
+  color: #9896af;
+  stroke-width: 1.7;
+}
+.ring div {
+  pointer-events: none;
+}
+.segments {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  border-radius: 4px;
+}
+.segments:hover .filled {
+  background: #623ada;
+}
+.segments .filled {
+  background: linear-gradient(#996df9, #754aea);
+}
+.trend {
+  width: calc(100% - 26px);
+  left: 13px;
+  bottom: 8px;
+}
+.skeleton {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.skeleton div {
+  height: 195px;
+  background: linear-gradient(110deg, white 22%, #f1eefb 38%, white 55%);
+  background-size: 200%;
+  animation: shimmer 1.4s linear infinite;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.skeleton div:last-child {
+  grid-column: 1/-1;
+  height: 50vh;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200%;
+  }
+}
+.mira-head .iconbutton:hover {
+  background: #eae5ff;
+}
+.register tr:hover {
+  background-color: #fbfaff;
+}
+.register tr:hover .systemName b {
+  color: #5e33c9;
+}
+.register th {
+  background: #f8f8fb;
+}
+.register td {
+  height: 63px;
+  padding-block: 10px;
+}
+.register .toolbar {
+  padding-block: 16px;
+}
+.register .tile {
+  box-shadow: inset 0 0 0 1px #11134206;
+}
+@media (min-width: 961px) {
+  .content {
+    padding-top: 28px;
+  }
+  .metrics {
+    gap: 18px;
+  }
+  .pageTitle {
+    margin-bottom: 21px;
+  }
+  .metric {
+    height: 193px;
+  }
+  .metric h3 {
+    font-size: 0.923rem;
+  }
+  .brand {
+    min-height: 76px;
+  }
+  .metric .big {
+    font-size: 2.18rem;
+  }
+}
+@media (min-width: 961px) and (max-width: 1100px) {
+  .metrics {
+    gap: 12px;
+  }
+  .metric h3 > svg {
+    display: none;
+  }
+}
+@media (max-width: 960px) {
+  .metrics {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 655px) {
+  .metric h3 > svg {
+    display: none;
+  }
+  .register td {
+    height: auto;
+  }
+  .mira-strip {
+    margin-bottom: 14px;
+  }
+  .metrics {
+    margin-bottom: 12px;
+  }
+  .trend {
+    bottom: 5px;
+    width: calc(100% - 12px);
+    left: 6px;
+  }
+  .skeleton {
+    gap: 9px;
+    grid-template-columns: 1fr 1fr;
+  }
+  .skeleton div:nth-child(3) {
+    grid-column: 1/-1;
+    height: 124px;
+  }
+  .breadcrumb button.muted,
+  .breadcrumb > svg {
+    display: none;
+  }
+  .headerRight {
+    gap: 3px;
+  }
+  .navitem {
+    margin-bottom: 2px;
+  }
+  .landscape {
+    height: 140px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.mobileBrand {
+  display: none;
+}
+@media (max-width: 655px) {
+  .mobileBrand {
+    display: inline-flex;
+    gap: 5px;
+    font-size: 1.075rem;
+    color: var(--text);
+    font-weight: 690;
+    letter-spacing: -0.045em;
+  }
+  .breadcrumb b {
+    display: none;
+  }
+  .mira-note button {
+    min-height: 24px;
   }
 }

@@ -16,7 +16,9 @@ import {
 import { type System, type Change, summary } from "@/lib/governance/model";
 import { Dialog, SystemIcon, date, RiskTag, StatusLabel } from "./ui";
 
+import { MiraMark, type Ask } from "./mira";
 type Props = {
+  ask: Ask;
   system: System;
   close: () => void;
   edit: () => void;
@@ -27,6 +29,7 @@ type Props = {
 };
 export function Report({
   system: s,
+  ask,
   close,
   edit,
   assess,
@@ -68,6 +71,15 @@ export function Report({
         <p>{context.purpose}</p>
         <div className="spread reportControls">
           <StatusLabel value={index ? "Completed" : status} />
+          {!index && !editing && (
+            <button
+              className="explainLink"
+              disabled={busy}
+              onClick={() => ask("Explain the review for " + s.name, s.id)}
+            >
+              <MiraMark size={19} /> Ask Mira
+            </button>
+          )}
           {s.reviews.length > 1 && (
             <select
               aria-label="Review history"

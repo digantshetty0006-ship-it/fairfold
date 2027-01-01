@@ -33,6 +33,7 @@ import { Overview } from "./overview";
 import { blank, Registry, matches } from "./registry";
 import { Assessment, Guide, Registration } from "./forms";
 import { ReviewQueue } from "./queue";
+import { Mira, MiraMark, MiraStrip, type Ask } from "./mira";
 import { Report } from "./report";
 
 const pages = [
@@ -100,6 +101,12 @@ export default function Dashboard() {
   const [modal, setModal] = useState<Modal>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [chat, setChat] = useState<{ q?: string; id?: string } | null>(null);
+  const ask: Ask = (q, id) => {
+    setMobile(false);
+    setModal(null);
+    setChat({ q, id });
+  };
   const [closed, setClosed] = useState(false);
   const system = systems.find((s) => s.id === selected);
   const page = pages[screen];
@@ -136,13 +143,25 @@ export default function Dashboard() {
   useEffect(() => {
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape") setMobile(false);
+      if (
+        e.key.toLowerCase() === "k" &&
+        (e.metaKey || e.ctrlKey) &&
+        !loading &&
+        !loadError &&
+        !document.querySelector("dialog[open]")
+      ) {
+        e.preventDefault();
+        setMobile(false);
+        setChat((current) => (current ? null : {}));
+      }
     };
     document.addEventListener("keydown", escape);
     return () => document.removeEventListener("keydown", escape);
-  }, []);
+  }, [loading, loadError]);
   function show(m: Modal) {
     setError("");
     setMobile(false);
+    setChat(null);
     setModal(m);
   }
   function open(s: System, m: "details" | "review" | "edit" = "details") {
@@ -150,6 +169,7 @@ export default function Dashboard() {
     show(m);
   }
   function go(i: number) {
+    setChat(null);
     setScreen(i);
     setMobile(false);
     setFilter(blank);
@@ -230,6 +250,15 @@ export default function Dashboard() {
           <div className="navLabel second">Resources</div>
           {nav(4)}
           <button
+            className="navitem mira-nav"
+            title="Ask Mira"
+            onClick={() => ask()}
+            disabled={loading || loadError}
+          >
+            <MiraMark size={21} />
+            <span>Ask Mira</span>
+          </button>
+          <button
             className="navitem"
             title="Scoring guide"
             onClick={() => show("guide")}
@@ -265,7 +294,10 @@ export default function Dashboard() {
             <button
               className="iconbutton mobileOnly"
               aria-label="Open menu"
-              onClick={() => setMobile(true)}
+              onClick={() => {
+                setChat(null);
+                setMobile(true);
+              }}
             >
               <Menu size={20} />
             </button>
@@ -274,6 +306,10 @@ export default function Dashboard() {
               Workspace
             </button>
             <ChevronRight size={15} />
+            <button className="mobileBrand" onClick={() => go(0)}>
+              <img alt="" src="/favicon.svg" width="24" height="24" />
+              Fairfold
+            </button>
             <b>{page.title}</b>
           </div>
           <div className="headerRight">
@@ -282,6 +318,18 @@ export default function Dashboard() {
               Demo workspace
             </button>
             <span className="divider" />
+            {screen !== 0 && (
+              <button
+                className="topAsk"
+                title="Ask Mira"
+                aria-label="Ask Mira"
+                disabled={loading || loadError}
+                onClick={() => ask()}
+              >
+                <MiraMark size={23} />
+                <span>Ask Mira</span>
+              </button>
+            )}
             <button
               aria-label="Scoring help"
               className="iconbutton"
@@ -334,8 +382,12 @@ export default function Dashboard() {
               </button>
             </div>
           ) : loading ? (
-            <div aria-live="polite" className="loading">
-              Loading systems…
+            <div aria-live="polite" className="skeleton">
+              <span className="sr">Loading systems…</span>
+              <div />
+              <div />
+              <div />
+              <div />
             </div>
           ) : (
             <>
@@ -348,6 +400,7 @@ export default function Dashboard() {
                   guide={() => show("guide")}
                 />
               )}
+              {screen === 0 && <MiraStrip ask={ask} systems={systems} />}
               {screen === 2 && <ReviewQueue systems={systems} open={open} />}
               {screen < 2 && (
                 <Registry
@@ -356,6 +409,7 @@ export default function Dashboard() {
                   filter={filter}
                   setFilter={setFilter}
                   open={open}
+                  ask={ask}
                 />
               )}
               {screen === 3 && (
@@ -429,6 +483,17 @@ export default function Dashboard() {
           )}
         </div>
       </main>
+      <Mira
+        request={chat}
+        screen={screen}
+        systems={systems}
+        close={() => setChat(null)}
+        open={(s) => open(s)}
+        visit={(v) => {
+          if (v === "register" || v === "guide") show(v);
+          else go({ overview: 1, activity: 4, queue: 2, mitigations: 3 }[v]);
+        }}
+      />
       {(modal === "register" || modal === "edit") && (
         <Registration
           {...shared}
@@ -443,6 +508,7 @@ export default function Dashboard() {
         <Report
           {...shared}
           system={system}
+          ask={ask}
           edit={() => show("edit")}
           assess={() => show("review")}
           save={change}

@@ -1,3 +1,4 @@
+import type { Ask } from "./mira";
 import { useRef, useState, useEffect } from "react";
 import {
   ArrowDown,
@@ -34,6 +35,7 @@ export function matches(s: System, f: Filter) {
   );
 }
 type Props = {
+  ask: Ask;
   systems: System[];
   filter: Filter;
   setFilter: (next: Filter) => void;
@@ -53,7 +55,7 @@ function sortKey(s: System, key: Sort) {
   if (key === "status") return summary(s).status;
   return typeof s[key] === "string" ? (s[key] as string).toLowerCase() : s[key];
 }
-export function Registry({ systems, filter, setFilter, open }: Props) {
+export function Registry({ systems, filter, setFilter, open, ask }: Props) {
   const [menu, setMenu] = useState("");
   const [sort, setSort] = useState<Sort>("updated");
   const [direction, setDir] = useState(-1);
@@ -83,7 +85,9 @@ export function Registry({ systems, filter, setFilter, open }: Props) {
       if (
         e.key === "/" &&
         !document.querySelector("dialog[open]") &&
-        document.activeElement !== search.current
+        !document.activeElement?.matches(
+          "textarea,input,select,[contenteditable=true]",
+        )
       ) {
         e.preventDefault();
         search.current?.focus();
@@ -109,7 +113,7 @@ export function Registry({ systems, filter, setFilter, open }: Props) {
             <input
               ref={search}
               aria-label="Search systems"
-              placeholder="Search systems..."
+              placeholder="Search systems…"
               value={filter.search}
               onChange={(e) => set({ search: e.target.value })}
             />
@@ -288,6 +292,13 @@ export function Registry({ systems, filter, setFilter, open }: Props) {
                         <button onClick={() => open(s)}>View details</button>
                         <button onClick={() => open(s, "review")}>
                           {verb}
+                        </button>
+                        <button
+                          onClick={() =>
+                            ask("Explain the review for " + s.name, s.id)
+                          }
+                        >
+                          Ask Mira
                         </button>
                         <button onClick={() => open(s, "edit")}>
                           Edit system

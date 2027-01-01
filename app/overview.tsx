@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Info, TrendingUp } from "lucide-react";
+import { Info, TrendingUp, Boxes, ClipboardCheck } from "lucide-react";
 import { summary, type System } from "@/lib/governance/model";
 
 function RegistrationChart({ systems }: { systems: System[] }) {
@@ -11,8 +11,8 @@ function RegistrationChart({ systems }: { systems: System[] }) {
     (_, i) =>
       systems.filter((s) => s.created <= now - (12 - i) * 7 * days).length,
   );
-  const y = (i: number) => 66 - (55 * values[i]) / Math.max(1, systems.length);
-  const x = (i: number) => i * 25;
+  const y = (i: number) => 65 - (54 * values[i]) / Math.max(1, systems.length);
+  const x = (i: number) => i * 24 + 5;
   const path = values.reduce(
     (acc, _, i) =>
       i
@@ -29,7 +29,7 @@ function RegistrationChart({ systems }: { systems: System[] }) {
           x(i) +
           "," +
           y(i)
-        : "M0," + y(0),
+        : "M5," + y(0),
     "",
   );
   return (
@@ -63,14 +63,33 @@ function RegistrationChart({ systems }: { systems: System[] }) {
             <stop offset="100%" stopColor="#956dff" stopOpacity=".035" />
           </linearGradient>
         </defs>
-        <path fill="url(#area)" d={path + " V75 H0 Z"} />
+        {[12, 34, 56].map((n) => (
+          <path
+            key={n}
+            stroke="#eae5f7"
+            strokeDasharray="3 4"
+            strokeWidth="1"
+            d={"M5 " + n + "h290"}
+          />
+        ))}
+        <path fill="url(#area)" d={path + " V75 H5 Z"} />
         <path
           fill="none"
-          stroke="#8153f4"
+          stroke="#7753ea"
           strokeWidth="2.4"
           vectorEffect="non-scaling-stroke"
           d={path}
         />
+        {cursor === null && (
+          <circle
+            cx={x(12)}
+            cy={y(12)}
+            r="4"
+            fill="#7348e5"
+            stroke="white"
+            strokeWidth="2"
+          />
+        )}
         {cursor !== null && (
           <>
             <path
@@ -108,6 +127,7 @@ export function Overview({
   filter: (risk: string, status: string) => void;
   guide: () => void;
 }) {
+  const [active, setActive] = useState<number | null>(null);
   const data = systems.map(summary);
   const total = systems.length;
   const added = systems.filter(
@@ -120,7 +140,9 @@ export function Overview({
   return (
     <div className="metrics">
       <section className="card metric registrations">
-        <h3>Total AI systems</h3>
+        <h3>
+          Total AI systems <Boxes size={18} />
+        </h3>
         <strong className="big">{total}</strong>
         <div className="caption">
           <span className="added">
@@ -164,7 +186,15 @@ export function Overview({
                       pathLength="100"
                       transform="rotate(-90 60 60)"
                       stroke={colours[i]}
-                      strokeWidth="16"
+                      style={{
+                        cursor: "pointer",
+                        transition: "stroke-width .18s,opacity .18s",
+                        opacity: active === null || active === i ? 1 : 0.36,
+                      }}
+                      onMouseEnter={() => setActive(i)}
+                      onMouseLeave={() => setActive(null)}
+                      onClick={() => filter(labels[i], "")}
+                      strokeWidth={active === i ? "19" : "15"}
                       strokeDasharray={len - gap + " " + (100 - len + gap)}
                       strokeDashoffset={-offset - gap / 2}
                     />
@@ -173,13 +203,24 @@ export function Overview({
               })}
             </svg>
             <div>
-              <b>{total}</b>
-              <span>Systems</span>
+              <b>{active !== null ? counts[active] : total}</b>
+              <span>
+                {active === null
+                  ? "Systems"
+                  : Math.round((100 * counts[active]) / total) + "%"}
+              </span>
             </div>
           </div>
           <div className="legend">
             {labels.map((label, i) => (
-              <button key={label} onClick={() => filter(label, "")}>
+              <button
+                key={label}
+                onMouseEnter={() => setActive(i)}
+                onMouseLeave={() => setActive(null)}
+                onFocus={() => setActive(i)}
+                onBlur={() => setActive(null)}
+                onClick={() => filter(label, "")}
+              >
                 <i style={{ background: colours[i] }} />
                 {label}
                 <b>{counts[i]}</b>
@@ -189,21 +230,30 @@ export function Overview({
         </div>
       </section>
       <section className="card metric coverage">
-        <h3>Assessment coverage</h3>
+        <h3>
+          Assessment coverage <ClipboardCheck size={18} />
+        </h3>
         <div className="coverageNumber">
           <strong className="big">{progress}%</strong>
           <span>
             {done} of {total} completed
           </span>
         </div>
-        <div className="segments" aria-label={progress + "% completed"}>
+        <button
+          className="segments"
+          aria-label={
+            "Filter completed assessments, " + progress + "% completed"
+          }
+          onClick={() => filter("", "Completed")}
+          title="Show completed reviews"
+        >
           {Array.from({ length: 36 }, (_, i) => (
             <i
               className={i < Math.round((36 * done) / total) ? "filled" : ""}
               key={i}
             />
           ))}
-        </div>
+        </button>
         <div className="coverageFoot">
           <button onClick={() => filter("", "In progress")}>
             <i />
