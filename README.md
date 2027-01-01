@@ -15,7 +15,23 @@ A team can finish reviewing a model and still have a serious problem to fix. Fai
 5. Record evidence of a deletion test. This closes the action and leaves the original rating intact. Reassess with the updated controls to compare reviews.
 6. Filter the register by risk or status. **Export CSV** includes the full filtered selection, including rows beyond the current page. Open a report to print it.
 
-The demo contains 12 fictional systems. Each browser profile gets a separate workspace. Use example data only.
+The demo starts with 12 fictional systems. The screenshots show a thirteenth example, Benefits Assistant, after registration. Each browser profile gets a separate workspace. Use example data only.
+
+## Ask Mira
+
+Open the chat with **Ctrl K** or **⌘ K**. On a phone, tap **Ask Mira**. The shortcuts change with the current screen. Click a record in an answer to open its report. Clicking a risk segment on the dashboard filters the table.
+
+1. Ask “Why is Candidate Screener rated high?” to see the two answers behind the 4/4 Bias score.
+2. Pick “What if we fixed the top gap?” Testing the bias safeguard would reduce that area to 2. Privacy would still score 3, so the overall rating would remain High. This simulation never writes to the register.
+3. Ask “Compare Candidate Screener and Fraud Detection” or “Who has the most open actions?” to compare records across the whole workspace.
+
+![Mira explains the exposure and missing controls behind a score](docs/screenshots/Fairfold-Mira.jpg)
+
+**How chat works.** Supported English workspace questions use local rules, name matching, the most recent topic and the same scoring functions as the register. They can be phrased in several ways, but ambiguous questions can be misclassified. Suggested questions and their follow-ups need no model call. Chat can open a record, draft text or show a hypothetical result. Only the regular review forms can modify a system.
+
+**Optional online answers.** Try “What belongs in a model card?” The default **Ask first** mode shows the message before asking [Pollinations](https://pollinations.ai/) for a generated response. **Auto** mode sends unmatched typed questions without another confirmation for this conversation. Online requests contain the message, a short instruction and up to two recent online exchanges. The app does not attach workspace data, local replies, evidence notes or the workspace key. Anything you type into an online message goes to the provider. Use fictional examples only. New chat or a reload clears the browser conversation and resets Auto. This does not erase information held by the provider.
+
+The public endpoint can rate-limit requests. Register answers still work when the provider is unavailable. Generated text may be inaccurate and cannot approve a deployment. Before production use, review the provider’s data policy, add organisational access controls and use an approved inference service.
 
 ## Run locally
 
@@ -57,7 +73,7 @@ Each area has an exposure question and a safeguards question. Both contribute 0,
 
 Each medium or high area creates a recommendation. The **Mitigations** list orders actions by score. Resolved actions retain a note and timestamp. A new review evaluates all four areas again. Drafts never create a rating. During reassessment the register shows the last completed rating alongside the in-progress status.
 
-The rubric is a prototype screening heuristic. It does not test the underlying model, estimate a probability of harm or certify compliance. It uses the four dimensions requested for this exercise. No prompts, personal records or assessment data go to an LLM.
+The rubric is a prototype screening heuristic. It does not test the underlying model, estimate a probability of harm or certify compliance. It uses the four dimensions requested for this exercise. The scoring process runs independently of the optional online assistant.
 
 ## Implementation
 
@@ -69,12 +85,14 @@ The rubric is a prototype screening heuristic. It does not test the underlying m
 | Path | Responsibility |
 | --- | --- |
 | `app/` | Pages, components and the browser API client |
+| `app/answers.ts` | Local question matching, comparisons and what-if scoring |
+| `app/mira.tsx` | Chat controls, session memory and online request boundary |
 | `app/api/systems/` | Collection and per-system HTTP handlers |
 | `lib/governance/risk.ts` | Questions, scoring thresholds and recommended actions |
 | `lib/governance/model.ts` | Validation, state transitions and review snapshots |
 | `db/portfolio.ts` | Workspace isolation, persistence and concurrency |
 | `drizzle/` | Versioned SQL and schema snapshots |
-| `tests/governance.test.ts` | Nine tests including all 6,561 complete answer combinations |
+| `tests/governance.test.ts` | 16 tests covering the rubric, workflow and chat, including all 6,561 complete answer combinations |
 
 ## API
 
@@ -135,4 +153,4 @@ For a larger portfolio, split review history and action evidence into separate t
 
 ## Screenshots
 
-[Dashboard](docs/screenshots/Fairfold-Dashboard.jpg) · [System registration](docs/screenshots/Fairfold-Registration.jpg) · [Risk assessment](docs/screenshots/Fairfold-Assessment.jpg) · [Risk breakdown](docs/screenshots/Fairfold-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Fairfold-Mitigations.jpg)
+[Dashboard](docs/screenshots/Fairfold-Dashboard.jpg) · [Ask Mira](docs/screenshots/Fairfold-Mira.jpg) · [System registration](docs/screenshots/Fairfold-Registration.jpg) · [Risk assessment](docs/screenshots/Fairfold-Assessment.jpg) · [Risk breakdown](docs/screenshots/Fairfold-Risk-Report.jpg) · [Mitigation evidence](docs/screenshots/Fairfold-Mitigations.jpg)
