@@ -40,6 +40,27 @@ const routes: Record<View, string> = {
 const intro =
   "You are Mira, Fairfold’s general AI assistant. Answer the question accurately and directly in the user's language. Be concise, with short paragraphs, simple bullets and optional **bold**. No headings or tables. For technical requests give concrete examples. For safety-critical advice note limitations. You cannot see workspace records, browse live data or take any actions. Never invent records or approvals. Keep answers under 170 words unless specifically asked for more.";
 type Message = { role: "user" | "assistant"; content: string };
+export class Backoff extends Error {
+  constructor(
+    readonly seconds: number,
+    readonly limited: boolean,
+  ) {
+    super(
+      limited
+        ? "Online AI is cooling down. Please wait before retrying."
+        : "Online AI couldn’t complete this request. Please retry.",
+    );
+  }
+}
+
+function retryDelay(header: string | null, fallback: number) {
+  if (!header) return fallback;
+  const value = /^\d+$/.test(header)
+    ? Number(header)
+    : Math.ceil((Date.parse(header) - Date.now()) / 1000);
+  return Number.isFinite(value) ? Math.max(1, value) : fallback;
+}
+
 // This boundary deliberately accepts only general conversation, never system records.
 export async function askOnline(
   question: string,
@@ -65,14 +86,25 @@ export async function askOnline(
       ],
     }),
   });
-  if (response.status === 429)
+  if (!response.ok) {
+    // The anonymous endpoint uses HTTP 402 with FREE_LIMIT for its per-network
+    // cooldown. Payment and authentication errors must never be retried.
+    const payload = (await response.json().catch(() => null)) as {
+      error?: { code?: string };
+    } | null;
+    const limited =
+      response.status === 429 ||
+      (response.status === 402 && payload?.error?.code === "FREE_LIMIT");
+    if (limited || [408, 500, 502, 503, 504].includes(response.status)) {
+      throw new Backoff(
+        retryDelay(response.headers.get("Retry-After"), limited ? 45 : 2),
+        limited,
+      );
+    }
     throw Error(
-      "Online AI is cooling down. Try again in about a minute. Register questions still work here.",
+      "Online AI couldn’t accept that question. Try rephrasing it or ask about your register.",
     );
-  if (!response.ok)
-    throw Error(
-      "Online AI is busy. Try again shortly or ask about this workspace.",
-    );
+  }
   const data = (await response.json()) as {
     choices?: { message?: { content?: unknown } }[];
   };
@@ -80,6 +112,55 @@ export async function askOnline(
   if (typeof answer !== "string" || !answer.trim())
     throw Error("The model didn’t return an answer. Please try again.");
   return answer.trim().slice(0, 6000);
+}
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+// One automatic retry, with an independent timeout for each attempt.
+// A user cancellation interrupts both the fetch and the wait.
+export async function onlineReply(
+  question: string,
+  messages: Message[],
+  signal: AbortSignal,
+  waiting: (seconds: number) => void,
+) {
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    try {
+      return await askOnline(
+        question,
+        messages,
+        AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+      );
+    } catch (error) {
+      if (
+        signal.aborted ||
+        attempt > 0 ||
+        !(error instanceof Backoff) ||
+        error.seconds > 60
+      )
+        throw error;
+      const until = Date.now() + error.seconds * 1000 + 300;
+      while (Date.now() < until) {
+        const remaining = until - Date.now();
+        waiting(Math.max(1, Math.round(remaining / 1000)));
+        await pause(Math.min(1000, remaining), signal);
+      }
+      waiting(0);
+    }
+  }
 }
 function message(text: string): ReactNode {
   return text
@@ -175,6 +256,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
   const [draft, write] = useState("");
   const [large, expand] = useState(false);
   const [pending, setPending] = useState(false);
+  const [retryIn, setRetryIn] = useState(0);
   const [online, setOnline] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -185,6 +267,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
   function cancel() {
     controller.current?.abort();
     controller.current = null;
+    setRetryIn(0);
     setPending(false);
   }
   function clear() {
@@ -207,9 +290,14 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
         { role: "user" as const, content: t.question },
         { role: "assistant" as const, content: t.answer!.text },
       ]);
-    const timeout = setTimeout(() => ctrl.abort("timeout"), 30000);
+
     try {
-      const text = await askOnline(question, messages, ctrl.signal);
+      const text = await onlineReply(
+        question,
+        messages,
+        ctrl.signal,
+        setRetryIn,
+      );
       if (controller.current === ctrl)
         setTurns([
           ...history,
@@ -226,12 +314,20 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
         { question, failed: true, answer: { source: "Mira", text } },
       ]);
     } finally {
-      clearTimeout(timeout);
       if (controller.current === ctrl) {
         setPending(false);
         controller.current = null;
       }
     }
+  }
+  function stopResponse() {
+    cancel();
+    setTurns(turns.slice(0, -1));
+    write(draft || last?.question || "");
+  }
+  function dismiss() {
+    if (pending) stopResponse();
+    close();
   }
   function send(q: string, id?: string, automatic = false) {
     const question = q.trim();
@@ -249,7 +345,10 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
     else setTurns([...history, { question, permission: true }]);
   }
   useEffect(() => {
-    if (!request) return;
+    if (!request) {
+      if (controller.current) stopResponse();
+      return;
+    }
     if (request.q) send(request.q, request.id, true);
     if (window.innerWidth > 655) input.current?.focus({ preventScroll: true });
   }, [request]);
@@ -305,7 +404,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
         <button
           className="miraScrim"
           aria-label="Close expanded chat"
-          onClick={close}
+          onClick={dismiss}
         />
       )}
       <section
@@ -339,7 +438,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
             className="iconbutton"
             aria-label="Close chat"
             title="Close chat"
-            onClick={close}
+            onClick={dismiss}
           >
             <X size={19} />
           </button>
@@ -472,6 +571,17 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
                         Edit
                       </button>
                     </div>
+                  ) : retryIn ? (
+                    <div className="mira-text">
+                      <b>Retrying in {retryIn}s</b>
+                      <p>
+                        The online service needs a moment. I’ll retry once
+                        automatically.
+                      </p>
+                      <button className="mira-go" onClick={stopResponse}>
+                        Cancel and edit
+                      </button>
+                    </div>
                   ) : (
                     <div className="typing" role="status">
                       <span /> <span /> <span /> Thinking…
@@ -512,11 +622,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
               <button
                 type="button"
                 aria-label="Stop response"
-                onClick={() => {
-                  cancel();
-                  setTurns(prior);
-                  write(last?.question ?? "");
-                }}
+                onClick={stopResponse}
               >
                 <Square size={15} />
               </button>
@@ -536,6 +642,7 @@ export function Mira({ systems, screen, request, close, open, visit }: Props) {
               aria-pressed={online}
               title="Allow online answers for general questions"
               onClick={() => {
+                if (online && pending) stopResponse();
                 setOnline(!online);
               }}
             >

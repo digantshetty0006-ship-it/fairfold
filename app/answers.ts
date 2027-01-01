@@ -154,7 +154,7 @@ function help(q: string, domain?: Domain): Answer | null {
       "guide",
     );
   if (
-    /\b(what is fairfold|how does fairfold|what can you|help me use|who are you|what do you do|what is mira)\b|^(help|hello|hi|hey|hi mira|hello mira|hey mira|good morning|good evening|mira)$/.test(
+    /\b(what is fairfold|how does fairfold|what can you|help me use|who are you|what do you do|what is mira)\b|^(help|mira)$/.test(
       q,
     )
   )
@@ -405,14 +405,55 @@ function details(r: Item, q: string, domain?: Domain): Answer {
   );
 }
 
+// Only match complete greetings. A greeting followed by a real question
+// must still go through the regular workspace or online answer path.
+function conversation(q: string, focus: string[]): Answer | null {
+  const reply = (text: string, prompts?: string[]): Answer => ({
+    source: "Mira",
+    text,
+    focus,
+    prompts,
+  });
+  const greeting =
+    /^(?:h+i+|h+e+y+|h+e+l+o+|hi+ya|hlo|heya|yo+|namaste|good (?:morning|afternoon|evening))(?: (?:there|mira|again))?(?: |$)/;
+  const rest = q
+    .replace(greeting, "")
+    .replace(/^mira /, "")
+    .replace(/ mira$/, "");
+  if (!rest && greeting.test(q))
+    return reply("Hey! What would you like to know?", [urgent, cover]);
+  if (
+    /^(?:how (?:are|r) (?:you+|u+)(?: doing)?(?: today)?|how do you do|how s it going|how is it going|how you doing|how are things|hru|how r ya|what s up|whats up|sup|kaise ho|kya haal hai)$/.test(
+      rest,
+    )
+  )
+    return reply("I’m doing well, thanks for asking! How’s your day going?");
+  if (
+    /^(?:i m |i am |im |doing )?(?:good|great|fine|alright|pretty good|very well|not bad)(?: thanks| thank you)?$/.test(
+      rest,
+    )
+  )
+    return reply("Glad to hear it! What would you like to work on?", [
+      urgent,
+      waiting,
+    ]);
+  if (/^(?:thank you|thanks+|thx|ty|thankyou)(?: so much| a lot)?$/.test(rest))
+    return reply("You’re welcome!");
+  if (/^(?:bye+|goodbye|see you|good night)$/.test(rest))
+    return reply("See you! You can pick up your reviews from Assessments.");
+  return null;
+}
+
 export function resolveQuestion(
   input: string,
   systems: System[],
   focus: string[] = [],
 ): Answer | null {
-  const all = systems.map(describe).sort(rank);
   const q = normal(input);
   if (!q) return null;
+  const chat = conversation(q, focus);
+  if (chat) return chat;
+  const all = systems.map(describe).sort(rank);
   const domain =
     domains.find((d) => contains(q, d.toLowerCase())) ??
     (/\b(fairness|biased)\b/.test(q) ? "Bias" : undefined);
