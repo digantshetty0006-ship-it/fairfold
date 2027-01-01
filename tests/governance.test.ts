@@ -1,3 +1,5 @@
+import { resolveQuestion, starters } from "../app/answers";
+import { askOnline } from "../app/mira";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { domains, evaluate, level, type Answers } from "../lib/governance/risk";
@@ -165,4 +167,128 @@ test("demo counts and status totals derive from stored reviews", () => {
         ),
       ).success,
     );
+});
+
+const records = sampleRecords(1_800_000_000_000).map((s, i) => ({
+  ...s,
+  id: String(i),
+  version: 1,
+  updated: s.events[0].at,
+}));
+const ask = (text: string, focus?: string[]) =>
+  resolveQuestion(text, records, focus);
+
+test("all suggested questions and their first follow-ups work without a network call", () => {
+  for (let screen = 0; screen < 5; screen++)
+    for (const q of starters(records, screen)) {
+      const result = ask(q);
+      assert.ok(result, q);
+      for (const follow of result.prompts ?? [])
+        assert.ok(ask(follow, result.focus), follow);
+    }
+});
+test("answers use the current system, including changed names and owners", () => {
+  const item = { ...records[0], name: "Matching Pilot", owner: "Alia Singh" };
+  assert.match(
+    resolveQuestion("Who owns Matching Pilot?", [item])!.text,
+    /Alia Singh/,
+  );
+  assert.match(ask("Which systems have high privacy risk?")!.text, /1 system/);
+  assert.deepEqual(ask("How many high risk systems?")?.records, ["0", "4"]);
+  assert.deepEqual(ask("Which high-risk systems are in production?")?.records, [
+    "4",
+  ]);
+  assert.match(ask("Summarise my workspace")!.text, /75%/);
+  assert.match(ask("Which assessments are unfinished?")!.text, /3 systems/);
+  assert.match(ask("Who has the most open actions?")!.text, /Priya Sharma · 6/);
+});
+test("Mira distinguishes a draft from a review and uses the last topic", () => {
+  const result = ask("Tell me about Invoice Extractor")!;
+  assert.match(result.text, /unassessed/);
+  assert.match(result.text, /4 answers/);
+  assert.match(ask("Who owns it?", result.focus)!.text, /Rohan Patel/);
+  assert.match(
+    ask("Compare Candidate Screener and Fraud Detection")!.text,
+    /4\/4 vs 3\/4/,
+  );
+});
+test("what-if answers rerun the rubric and do not mutate saved scores", () => {
+  const original = structuredClone(records);
+  const answer = ask("Why is Candidate Screener high risk?")!;
+  assert.match(answer.text, /Bias 4\/4/);
+  assert.match(
+    ask("What if we fixed the top gap?", answer.focus)!.text,
+    /stay \*\*High\*\*.*, with Privacy at 3\/4/,
+  );
+  assert.match(
+    ask("What if we fixed the top gap?", ["4"])!.text,
+    /move from High to \*\*Medium/,
+  );
+  assert.deepEqual(records, original);
+});
+test("evidence changes Mira's live action total and preserves the stored rating", () => {
+  const updated = {
+    ...records[0],
+    ...transition(
+      records[0],
+      {
+        kind: "evidence",
+        domain: "Bias",
+        note: "Synthetic subgroup comparison.",
+      },
+      Date.now(),
+    ),
+  };
+  assert.match(
+    resolveQuestion("Which mitigations are open?", [
+      updated,
+      ...records.slice(1),
+    ])!.text,
+    /14 open/,
+  );
+  assert.match(
+    resolveQuestion("Why is Candidate Screener high risk?", [updated])!.text,
+    /Bias 4\/4/,
+  );
+});
+test("general questions fall through instead of inventing workspace results", () => {
+  for (const q of [
+    "What is a model card?",
+    "How to get started with C++?",
+    "Why is the sky blue?",
+    "Compare two sorting algorithms",
+  ])
+    assert.equal(ask(q), null, q);
+});
+test("online calls send only the recent general exchange and handle a busy endpoint", async (t) => {
+  const request = t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string, opts: RequestInit) => {
+      const body = JSON.parse(String(opts.body));
+      assert.equal(body.messages.length, 6);
+      assert.equal(body.messages.at(-1).content, "A test question");
+      assert.doesNotMatch(
+        String(opts.body),
+        /Candidate Screener|Priya|old message/,
+      );
+      assert.equal(opts.credentials, "omit");
+      return Response.json({
+        choices: [{ message: { content: "Test answer" } }],
+      });
+    },
+  );
+  const signal = new AbortController().signal;
+  const messages = Array.from({ length: 6 }, (_, i) => ({
+    role: "user" as const,
+    content: i < 2 ? "old message" : "recent",
+  }));
+  assert.equal(
+    await askOnline("A test question", messages, signal),
+    "Test answer",
+  );
+  request.mock.mockImplementation(
+    async () => new Response(null, { status: 429 }),
+  );
+  await assert.rejects(askOnline("retry", [], signal), /cooling down/);
 });
