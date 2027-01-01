@@ -257,6 +257,10 @@ test("general questions fall through instead of inventing workspace results", ()
     "How to get started with C++?",
     "Why is the sky blue?",
     "Compare two sorting algorithms",
+    "What is a website?",
+    "What is this website built with?",
+    "Can you eat raw oats?",
+    "How do I use this app to write Java?",
   ])
     assert.equal(ask(q), null, q);
 });
@@ -303,6 +307,7 @@ test("greetings and small talk stay local even in quick succession", () => {
     "thanks",
     "I'm good",
     "how are you doing today?",
+    "can you eat",
   ];
   for (const q of seq) assert.equal(ask(q)?.source, "Mira", q);
   assert.match(ask("how are you")!.text, /doing well/);
@@ -311,6 +316,41 @@ test("greetings and small talk stay local even in quick succession", () => {
     "Register",
   );
   assert.equal(ask("Hi, what is an LLM?"), null);
+});
+
+test("Mira explains Fairfold locally even with typing mistakes and previous context", () => {
+  for (const q of [
+    "what is thsi website about?",
+    "Hi Mira, what's this webiste for?",
+    "What is Fairflod?",
+    "Can you tell me what this website is about?",
+    "Explain this app",
+    "What does Fairfold do?",
+    "how does this platform work",
+    "What can I do here?",
+    "What is the purpose of this project?",
+    "How do I get started with Fairfold?",
+  ]) {
+    const result = ask(q, ["0"]);
+    assert.equal(result?.source, "Guide", q);
+    assert.match(result.text, /Fairfold.*AI systems/);
+    assert.match(result.text, /bias, privacy, transparency and security/);
+    for (const follow of result.prompts ?? []) assert.ok(ask(follow), follow);
+  }
+  assert.equal(
+    resolveQuestion("what is thsi website about?", [])?.view,
+    "overview",
+  );
+});
+
+test("specific requests still reach the matching action, record or assistant", () => {
+  assert.equal(
+    ask("How do I register a system on this website?")?.view,
+    "register",
+  );
+  assert.equal(ask("How does Fairfold calculate risk scores?")?.view, "guide");
+  assert.equal(ask("What is Candidate Screener used for?")?.source, "Register");
+  assert.equal(ask("What can you do?")?.source, "Mira");
 });
 
 test("a free-tier 402 uses Retry-After and preserves the original request", async (t) => {
